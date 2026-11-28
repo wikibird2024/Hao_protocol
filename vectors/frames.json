@@ -1,0 +1,83 @@
+{
+  "about": "HaoLink test vectors, written by tools/make_vectors.py. Do not edit. Format: vectors/README.md",
+  "vectors": [
+    {
+      "name": "ping_request",
+      "note": "Part 1 Annex A",
+      "version": 1,
+      "flags": 0,
+      "msg_id": 1,
+      "txn": 1,
+      "dst": 1,
+      "src": 0,
+      "status": 0,
+      "payload": "6869",
+      "frame": "a55a01000200010001000100000000006869f5013a82"
+    },
+    {
+      "name": "ping_response",
+      "note": "Part 1 Annex A",
+      "version": 1,
+      "flags": 1,
+      "msg_id": 1,
+      "txn": 1,
+      "dst": 0,
+      "src": 1,
+      "status": 0,
+      "payload": "6869",
+      "frame": "a55a0101020001000100000100000000686937d11c51"
+    },
+    {
+      "name": "stop_all_broadcast",
+      "note": "Empty payload; dst 0xFF; txn shows the byte order",
+      "version": 1,
+      "flags": 0,
+      "msg_id": 6,
+      "txn": 4660,
+      "dst": 255,
+      "src": 0,
+      "status": 0,
+      "payload": "",
+      "frame": "a55a0100000006003412ff00000000005a93a854"
+    },
+    {
+      "name": "heartbeat_no_reply",
+      "note": "no_reply flag; txn 0xFFFF (wraps to 0 next)",
+      "version": 1,
+      "flags": 4,
+      "msg_id": 3,
+      "txn": 65535,
+      "dst": 1,
+      "src": 0,
+      "status": 0,
+      "payload": "dc05",
+      "frame": "a55a010402000300ffff010000000000dc05a70c1a67"
+    },
+    {
+      "name": "error_response",
+      "note": "Status unknown_msg, empty payload, project msg_id",
+      "version": 1,
+      "flags": 1,
+      "msg_id": 4096,
+      "txn": 7,
+      "dst": 0,
+      "src": 1,
+      "status": 1,
+      "payload": "",
+      "frame": "a55a01010000001007000001010000008944fbb2"
+    },
+    {
+      "name": "boot_event",
+      "note": "Event: dst 0x00, txn = event counter 0 after boot, reset_reason watchdog",
+      "version": 1,
+      "flags": 2,
+      "msg_id": 35,
+      "txn": 0,
+      "dst": 0,
+      "src": 1,
+      "status": 0,
+      "payload": "02",
+      "frame": "a55a010201002300000000010000000002789efc68"
+    }
+  ]
+}

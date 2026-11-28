@@ -1,0 +1,162 @@
+{
+  "about": "HaoLink test vectors, written by tools/make_vectors.py. Do not edit. Format: vectors/README.md",
+  "vectors": [
+    {
+      "name": "one_frame",
+      "note": "Part 1 Annex A Ping request",
+      "max_payload": 128,
+      "input": "a55a01000200010001000100000000006869f5013a82",
+      "frames": [
+        "a55a01000200010001000100000000006869f5013a82"
+      ],
+      "crc_errors": 0,
+      "bad_headers": 0
+    },
+    {
+      "name": "two_frames",
+      "note": "Back to back",
+      "max_payload": 128,
+      "input": "a55a01000200010001000100000000006869f5013a82a55a0100020003000200010000000000dc05a6629b41",
+      "frames": [
+        "a55a01000200010001000100000000006869f5013a82",
+        "a55a0100020003000200010000000000dc05a6629b41"
+      ],
+      "crc_errors": 0,
+      "bad_headers": 0
+    },
+    {
+      "name": "junk_before",
+      "note": "Idle-line and erased-flash bytes, and an A5 not followed by 5A, are skipped",
+      "max_payload": 128,
+      "input": "00ffffa500a55a01000200010001000100000000006869f5013a82",
+      "frames": [
+        "a55a01000200010001000100000000006869f5013a82"
+      ],
+      "crc_errors": 0,
+      "bad_headers": 0
+    },
+    {
+      "name": "text_between",
+      "note": "Log text between whole frames is skipped (Part 1 §11.2)",
+      "max_payload": 128,
+      "input": "a55a01000200010001000100000000006869f5013a82626f6f74206f6b0d0aa55a0100020003000200010000000000dc05a6629b41",
+      "frames": [
+        "a55a01000200010001000100000000006869f5013a82",
+        "a55a0100020003000200010000000000dc05a6629b41"
+      ],
+      "crc_errors": 0,
+      "bad_headers": 0
+    },
+    {
+      "name": "magic_in_payload",
+      "note": "A5 5A inside a payload is data, not a new frame",
+      "max_payload": 128,
+      "input": "a55a0100060001000400010000000000a55aa55aa55a8bab8d30a55a0100020003000200010000000000dc05a6629b41",
+      "frames": [
+        "a55a0100060001000400010000000000a55aa55aa55a8bab8d30",
+        "a55a0100020003000200010000000000dc05a6629b41"
+      ],
+      "crc_errors": 0,
+      "bad_headers": 0
+    },
+    {
+      "name": "bad_crc",
+      "note": "A damaged frame is dropped; the next one is found",
+      "max_payload": 128,
+      "input": "a55a01000200010001000100000000006869f5013a7da55a0100020003000200010000000000dc05a6629b41",
+      "frames": [
+        "a55a0100020003000200010000000000dc05a6629b41"
+      ],
+      "crc_errors": 1,
+      "bad_headers": 0
+    },
+    {
+      "name": "false_magic",
+      "note": "A5 5A right before a frame: the header check fails (version = 0xA5); the rescan from the next byte finds the frame (Part 1 §8.2 rule 4)",
+      "max_payload": 128,
+      "input": "a55aa55a01000200010001000100000000006869f5013a82",
+      "frames": [
+        "a55a01000200010001000100000000006869f5013a82"
+      ],
+      "crc_errors": 0,
+      "bad_headers": 1
+    },
+    {
+      "name": "frame_inside_bad_frame",
+      "note": "A false header claims 10 bytes and swallows the start of a real frame; its CRC fails and the rescan finds the frame in bytes already received",
+      "max_payload": 128,
+      "input": "a55a01000a0000000000000000000000a55a01000200010001000100000000006869f5013a82",
+      "frames": [
+        "a55a01000200010001000100000000006869f5013a82"
+      ],
+      "crc_errors": 1,
+      "bad_headers": 0
+    },
+    {
+      "name": "version_2",
+      "note": "Version 2 with a correct CRC is not a frame (Part 1 §8.2 rule 2)",
+      "max_payload": 128,
+      "input": "a55a0200020001000100010000000000686907b5f2aba55a0100020003000200010000000000dc05a6629b41",
+      "frames": [
+        "a55a0100020003000200010000000000dc05a6629b41"
+      ],
+      "crc_errors": 0,
+      "bad_headers": 1
+    },
+    {
+      "name": "kind_3",
+      "note": "Kind 3 is not a frame (Part 1 §8.2 rule 2)",
+      "max_payload": 128,
+      "input": "a55a010302000100010001000000000068698c6b4793a55a0100020003000200010000000000dc05a6629b41",
+      "frames": [
+        "a55a0100020003000200010000000000dc05a6629b41"
+      ],
+      "crc_errors": 0,
+      "bad_headers": 1
+    },
+    {
+      "name": "max_payload_exact",
+      "note": "length = max_payload is accepted",
+      "max_payload": 128,
+      "input": "a55a0100800001000300010000000000000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f202122232425262728292a2b2c2d2e2f303132333435363738393a3b3c3d3e3f404142434445464748494a4b4c4d4e4f505152535455565758595a5b5c5d5e5f606162636465666768696a6b6c6d6e6f707172737475767778797a7b7c7d7e7fd881d821",
+      "frames": [
+        "a55a0100800001000300010000000000000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f202122232425262728292a2b2c2d2e2f303132333435363738393a3b3c3d3e3f404142434445464748494a4b4c4d4e4f505152535455565758595a5b5c5d5e5f606162636465666768696a6b6c6d6e6f707172737475767778797a7b7c7d7e7fd881d821"
+      ],
+      "crc_errors": 0,
+      "bad_headers": 0
+    },
+    {
+      "name": "over_max_payload",
+      "note": "length = max_payload + 1 is not a frame; the rescan skips its bytes",
+      "max_payload": 128,
+      "input": "a55a0100810001000300010000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000c7391edea55a0100020003000200010000000000dc05a6629b41",
+      "frames": [
+        "a55a0100020003000200010000000000dc05a6629b41"
+      ],
+      "crc_errors": 0,
+      "bad_headers": 1
+    },
+    {
+      "name": "empty_payload",
+      "note": "StopAll broadcast, length 0",
+      "max_payload": 128,
+      "input": "a55a0100000006000500ff00000000005e4d8eed",
+      "frames": [
+        "a55a0100000006000500ff00000000005e4d8eed"
+      ],
+      "crc_errors": 0,
+      "bad_headers": 0
+    },
+    {
+      "name": "reserved_bit_set",
+      "note": "Correct CRC but flag bit 3 set: the receiver passes it on; the device then answers unsupported (Part 1 §8.3)",
+      "max_payload": 128,
+      "input": "a55a010802000100060001000000000068690bd66faf",
+      "frames": [
+        "a55a010802000100060001000000000068690bd66faf"
+      ],
+      "crc_errors": 0,
+      "bad_headers": 0
+    }
+  ]
+}

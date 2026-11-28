@@ -1,0 +1,39 @@
+# Example project schema. A real project keeps this file in its own repo and pins HaoLink by git tag:
+#   python3 third_party/haolink/tools/haolink_gen.py haolink/demo.toml --out generated/
+# Format: spec/schema-format.md (Part 4).
+
+[schema]
+name = "demo"
+kind = "project"
+doc = "A demo board with one stepper axis"
+
+[enum.axis_state]
+type = "u8"
+values = [
+  { value = 0, name = "idle" },
+  { value = 1, name = "moving" },
+  { value = 2, name = "homing" },
+]
+
+[[message]]
+id = 0x1000
+name = "MotorMove"
+kind = "request"
+repeat_safe = false  # a retried move must not run twice
+doc = "Move the axis to an absolute position."
+request = [
+  { name = "axis", type = "u8", doc = "Axis number, from 0" },
+  { name = "target_steps", type = "i32", doc = "Absolute target position" },
+  { name = "speed_sps", type = "u32", added = true, doc = "Speed in steps per second; `0` = default speed" },
+]
+
+[[message]]
+id = 0x1001
+name = "AxisStatus"
+kind = "event"
+doc = "Sent when an axis changes state."
+payload = [
+  { name = "axis", type = "u8", doc = "Axis number, from 0" },
+  { name = "state", type = "u8", enum = "axis_state" },
+  { name = "position_steps", type = "i32", doc = "Position now" },
+]

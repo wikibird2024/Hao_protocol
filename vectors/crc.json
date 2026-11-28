@@ -1,0 +1,23 @@
+{
+  "about": "HaoLink test vectors, written by tools/make_vectors.py. Do not edit. Format: vectors/README.md",
+  "vectors": [
+    {
+      "name": "check_value",
+      "note": "Part 1 §7",
+      "input": "313233343536373839",
+      "crc": 3421780262
+    },
+    {
+      "name": "empty",
+      "note": "No bytes",
+      "input": "",
+      "crc": 0
+    },
+    {
+      "name": "annex_a",
+      "note": "Bytes 2..17 of the Part 1 Annex A Ping request",
+      "input": "01000200010001000100000000006869",
+      "crc": 2184839669
+    }
+  ]
+}

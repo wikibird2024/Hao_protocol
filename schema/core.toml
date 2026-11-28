@@ -1,0 +1,296 @@
+# HaoLink core schema: the single source of the core message ids, fields and codes.
+# Behaviour rules (MUST / SHOULD) live in spec/core-messages.md. File format: spec/schema-format.md.
+# After a change run: python3 tools/haolink_gen.py   (updates the spec tables and the C header)
+
+[schema]
+name = "core"
+kind = "core"
+doc = "Messages every HaoLink device shares (Part 2)"
+
+# ── Codes ───────────────────────────────────────────────────────────────────────────────────────
+
+[enum.status]
+type = "u8"
+doc = "Result in a response header (Part 1 §6)"
+values = [
+  { value = 0, name = "ok", doc = "Done" },
+  { value = 1, name = "unknown_msg", doc = "The device has no such `msg_id`" },
+  { value = 2, name = "bad_length", doc = "Payload shorter than the message needs" },
+  { value = 3, name = "bad_param", doc = "A field value is out of range or unknown" },
+  { value = 4, name = "busy", doc = "Temporarily unable; the host MAY try again later" },
+  { value = 5, name = "not_ready", doc = "Wrong state for this request (not homed, not set up)" },
+  { value = 6, name = "not_allowed", doc = "Refused for safety (motion disabled, interlock open)" },
+  { value = 7, name = "failed", doc = "Tried and failed" },
+  { value = 8, name = "unsupported", doc = "Feature, flag, reserved bit or value not supported" },
+  { value = 9, name = "accepted", doc = "Long job started; a `JobDone` event follows (§9.5)" },
+]
+ranges = [
+  { first = 10, last = 63, label = "(reserved)", doc = "For future common codes; MUST NOT be used by projects" },
+  { first = 64, last = 255, label = "project", doc = "Defined per project" },
+]
+
+[enum.fault_code]
+type = "u16"
+doc = "Fault event code (Part 2 §7.2)"
+values = [
+  { value = 0x0001, name = "link_lost", doc = "The heartbeat watchdog ran out (§5.3)" },
+  { value = 0x0002, name = "mcu_watchdog_reset", doc = "The chip's own watchdog reset it; sent after Boot" },
+]
+ranges = [
+  { first = 0x0000, last = 0x0000, doc = "MUST NOT be used" },
+  { first = 0x0003, last = 0x00FF, doc = "Reserved for future core faults" },
+  { first = 0x0100, last = 0xFFFF, label = "project", doc = "Defined per project" },
+]
+
+[enum.param_type]
+type = "u8"
+doc = "Parameter type code (Part 2 §6.1)"
+values = [
+  { value = 0, name = "u8" },
+  { value = 1, name = "i8" },
+  { value = 2, name = "u16" },
+  { value = 3, name = "i16" },
+  { value = 4, name = "u32" },
+  { value = 5, name = "i32" },
+  { value = 6, name = "u64" },
+  { value = 7, name = "i64" },
+  { value = 8, name = "f32" },
+  { value = 9, name = "bool" },
+]
+ranges = [
+  { first = 10, last = 255, label = "(reserved)" },
+]
+
+[enum.reset_mode]
+type = "u8"
+values = [
+  { value = 0, name = "application", doc = "Restart the application" },
+  { value = 1, name = "bootloader", doc = "Restart into the bootloader" },
+]
+
+[enum.log_level]
+type = "u8"
+values = [
+  { value = 0, name = "debug" },
+  { value = 1, name = "info" },
+  { value = 2, name = "warning" },
+  { value = 3, name = "error" },
+]
+
+[enum.reset_reason]
+type = "u8"
+values = [
+  { value = 0, name = "power_on" },
+  { value = 1, name = "software", doc = "Reset message" },
+  { value = 2, name = "watchdog" },
+  { value = 3, name = "brown_out" },
+  { value = 4, name = "reset_pin" },
+  { value = 255, name = "unknown" },
+]
+
+# ── Device messages ─────────────────────────────────────────────────────────────────────────────
+
+[[message]]
+id = 0x0001
+name = "Ping"
+kind = "request"
+support = "required"
+repeat_safe = true
+request = [
+  { name = "data", type = "bytes", doc = "Any content, up to `max_payload`" },
+]
+response = [
+  { name = "data", type = "bytes", doc = "The request's bytes, unchanged" },
+]
+
+[[message]]
+id = 0x0002
+name = "GetInfo"
+kind = "request"
+support = "required"
+repeat_safe = true
+response = [
+  { name = "proto_version", type = "u8", doc = "Highest protocol version the device speaks: `1`" },
+  { name = "fw_major", type = "u8", doc = "Firmware version, major" },
+  { name = "fw_minor", type = "u8", doc = "Firmware version, minor" },
+  { name = "fw_patch", type = "u8", doc = "Firmware version, patch" },
+  { name = "max_payload", type = "u16", doc = "Largest payload the device accepts; MUST be ≥ 128" },
+  { name = "device_type", type = "u16", doc = "Set by the project; `0` = not set" },
+  { name = "schema_crc", type = "u32", doc = "Schema check (Part 3 §4); `0` = not set" },
+  { name = "uid", type = "u8[12]", doc = "Chip unique id, zero-padded when shorter" },
+  { name = "name", type = "str", doc = "Board name, for people" },
+]
+
+[[message]]
+id = 0x0003
+name = "Heartbeat"
+kind = "request"
+support = "required"
+broadcast_ok = true
+repeat_safe = true
+request = [
+  { name = "timeout_ms", type = "u16", doc = "Watchdog time; `0` disarms the watchdog" },
+]
+
+[[message]]
+id = 0x0004
+name = "GetStats"
+kind = "request"
+support = "required"
+repeat_safe = true
+response = [
+  { name = "uptime_ms", type = "u32", doc = "Milliseconds since boot" },
+  { name = "rx_frames", type = "u32", doc = "Good frames received" },
+  { name = "tx_frames", type = "u32", doc = "Frames sent" },
+  { name = "rx_crc_errors", type = "u32", doc = "Frames with a wrong CRC" },
+  { name = "rx_bad_frames", type = "u32", doc = "Frames rejected for any other reason (Part 1 §8.3)" },
+  { name = "rx_overflows", type = "u32", doc = "Bytes lost because the receive buffer was full" },
+  { name = "dropped_events", type = "u32", doc = "Events that could not be sent" },
+]
+
+[[message]]
+id = 0x0005
+name = "Reset"
+kind = "request"
+support = "optional"
+repeat_safe = true
+request = [
+  { name = "mode", type = "u8", enum = "reset_mode", doc = "What to restart" },
+]
+
+[[message]]
+id = 0x0006
+name = "StopAll"
+kind = "request"
+support = "required"
+broadcast_ok = true
+repeat_safe = true
+
+# ── Parameters ──────────────────────────────────────────────────────────────────────────────────
+
+[[message]]
+id = 0x0010
+name = "ParamGet"
+kind = "request"
+support = "optional"
+repeat_safe = true
+request = [
+  { name = "param_id", type = "u16", doc = "Parameter id, defined by the project" },
+]
+response = [
+  { name = "param_id", type = "u16", doc = "As in the request" },
+  { name = "type", type = "u8", enum = "param_type", doc = "Type code (§6.1)" },
+  { name = "value", type = "bytes", doc = "Current value; size set by `type`" },
+]
+
+[[message]]
+id = 0x0011
+name = "ParamSet"
+kind = "request"
+support = "conditional"
+support_doc = "if any parameter is writable"
+repeat_safe = true
+request = [
+  { name = "param_id", type = "u16", doc = "Parameter id, defined by the project" },
+  { name = "type", type = "u8", enum = "param_type", doc = "Type code (§6.1)" },
+  { name = "value", type = "bytes", doc = "New value; size set by `type`" },
+]
+response = [
+  { name = "param_id", type = "u16", doc = "As in the request" },
+  { name = "type", type = "u8", enum = "param_type", doc = "Type code (§6.1)" },
+  { name = "value", type = "bytes", doc = "Value now in use" },
+]
+
+# ── Events ──────────────────────────────────────────────────────────────────────────────────────
+
+[[message]]
+id = 0x0020
+name = "Log"
+kind = "event"
+support = "optional"
+payload = [
+  { name = "level", type = "u8", enum = "log_level" },
+  { name = "text", type = "bytes", doc = "UTF-8 text" },
+]
+
+[[message]]
+id = 0x0021
+name = "Fault"
+kind = "event"
+support = "required"
+payload = [
+  { name = "fault_code", type = "u16", enum = "fault_code", doc = "See the table below" },
+  { name = "is_active", type = "bool", doc = "`1` fault raised, `0` fault cleared" },
+  { name = "detail", type = "bytes", doc = "Optional, defined per `fault_code`" },
+]
+
+[[message]]
+id = 0x0022
+name = "JobDone"
+kind = "event"
+support = "conditional"
+support_doc = "if any request can answer `accepted`"
+payload = [
+  { name = "request_msg_id", type = "u16", doc = "`msg_id` of the request that started the job" },
+  { name = "request_txn", type = "u16", doc = "`txn` of that request" },
+  { name = "status", type = "u8", enum = "status", doc = "Final result (Part 1 §6)" },
+  { name = "result", type = "bytes", doc = "Optional, defined by the request's message" },
+]
+
+[[message]]
+id = 0x0023
+name = "Boot"
+kind = "event"
+support = "required"
+payload = [
+  { name = "reset_reason", type = "u8", enum = "reset_reason", doc = "Why the device started" },
+]
+
+# ── Firmware upgrade ────────────────────────────────────────────────────────────────────────────
+
+[[message]]
+id = 0x0030
+name = "UpgradeBegin"
+kind = "request"
+support = "optional"
+support_doc = "all four together"
+repeat_safe = false  # a second run erases the flash again
+request = [
+  { name = "image_size", type = "u32", doc = "Image size in bytes" },
+  { name = "image_crc", type = "u32", doc = "CRC-32 as in Part 1 §7, over the whole image" },
+  { name = "target", type = "u8", doc = "`0` = this device's main firmware; other values project-defined" },
+]
+response = [
+  { name = "max_chunk", type = "u16", doc = "Largest `data` size for one UpgradeWrite" },
+]
+
+[[message]]
+id = 0x0031
+name = "UpgradeWrite"
+kind = "request"
+support = "optional"
+support_doc = "all four together"
+repeat_safe = true
+request = [
+  { name = "offset", type = "u32", doc = "Where `data` goes in the image" },
+  { name = "data", type = "bytes", doc = "Image bytes" },
+]
+response = [
+  { name = "next_offset", type = "u32", doc = "Bytes stored so far" },
+]
+
+[[message]]
+id = 0x0032
+name = "UpgradeCommit"
+kind = "request"
+support = "optional"
+support_doc = "all four together"
+repeat_safe = true
+
+[[message]]
+id = 0x0033
+name = "UpgradeAbort"
+kind = "request"
+support = "optional"
+support_doc = "all four together"
+repeat_safe = true
