@@ -1,0 +1,18 @@
+[package]
+name = "haolink"
+version = "0.6.0"
+edition = "2021"
+authors = ["Hao Tran"]
+license = "Apache-2.0"
+description = "HaoLink PC tools: host library and the haolink command (written from the spec, not from the C library)"
+
+[dependencies]
+libc = "0.2"
+
+[dev-dependencies]
+serde_json = "1"
+toml = "0.8"
+
+# The UI is its own crate so the library keeps only libc as a dependency.
+[workspace]
+members = [".", "ui"]

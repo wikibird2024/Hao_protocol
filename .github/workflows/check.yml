@@ -1,0 +1,36 @@
+# Every check on every push and pull request (tools/check_all.sh), and a long fuzz run every night.
+name: check
+
+on:
+  push:
+  pull_request:
+  schedule:
+    - cron: "0 19 * * *" # 02:00 in Vietnam
+  workflow_dispatch:
+
+jobs:
+  check:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install tools
+        run: |
+          sudo apt-get update
+          sudo DEBIAN_FRONTEND=noninteractive apt-get install -y clang gcc-arm-none-eabi tshark
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy
+      - name: All checks
+        if: github.event_name != 'schedule'
+        run: CARGO_FLAGS="" tools/check_all.sh
+      - name: All checks + 10 min fuzzing per target
+        if: github.event_name == 'schedule'
+        run: CARGO_FLAGS="" tools/check_all.sh --long
+      - name: Keep fuzz crashes
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: fuzz-crashes
+          path: c/fuzz/build/crash-*
+          if-no-files-found: ignore

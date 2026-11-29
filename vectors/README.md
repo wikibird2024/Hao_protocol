@@ -63,6 +63,7 @@ One vector for every core payload that has fields.
 | `part` | `request`, `response` or `payload` (events) |
 | `values` | Field name → value, in field order. `bytes` as hex, `str` as text, `T[n]` as a list, `bool` as `true`/`false` |
 | `payload` | The encoded payload |
+| `note` | Only on a second example of the same payload: what it shows |
 
 The core has no signed, `f32` or `u64` fields and no `added` fields yet, so those encodings and the
 "missing field = 0" rule (Part 3 rule 2.2) are not covered here; each library tests them on its own until

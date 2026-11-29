@@ -204,6 +204,42 @@
         "next_offset": 260
       },
       "payload": "04010000"
+    },
+    {
+      "message": "ParamSet",
+      "msg_id": 17,
+      "part": "request",
+      "note": "Type 10 str: value is a u8 length, then UTF-8 (Part 2 §6.3 rule 4)",
+      "values": {
+        "param_id": 512,
+        "type": 10,
+        "value": "0768616f2d6c6162"
+      },
+      "payload": "00020a0768616f2d6c6162"
+    },
+    {
+      "message": "ParamSet",
+      "msg_id": 17,
+      "part": "response",
+      "note": "Write-only parameter: empty value (Part 2 §6.4 rule 2)",
+      "values": {
+        "param_id": 513,
+        "type": 10,
+        "value": ""
+      },
+      "payload": "01020a"
+    },
+    {
+      "message": "Fault",
+      "msg_id": 33,
+      "part": "payload",
+      "note": "link_lost: detail is the host address, here 0xE1 (Part 2 §5.3 rule 4)",
+      "values": {
+        "fault_code": 1,
+        "is_active": true,
+        "detail": "e1"
+      },
+      "payload": "010001e1"
     }
   ]
 }

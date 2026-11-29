@@ -77,11 +77,52 @@ and what we turned down. Add a row whenever a choice is made; never delete one (
 | Stream vectors count only framing checks (`crc_errors`, `bad_headers`), not GetStats counters (2026-11-22) | Byte timeouts and reserved bits are the device's job (Part 1 §8.3); mixing them in would test two layers at once | — | Using `rx_bad_frames` directly |
 | `make_vectors.py` asserts the Part 1 Annex A bytes, worked out by hand (2026-11-22) | A check that does not come from the same code that makes the vectors | — | Trusting the generator alone |
 
+## Several hosts and wireless links (spec 0.6)
+
+| Decision | Why | Idea from | Turned down |
+|---|---|---|---|
+| A host is its link + `src`; responses go back on the arrival link; events go on every open link (OI-5, 2026-11-28) | A board on USB and BLE at once had two hosts with address `0x00`: replies and the reply cache mixed them up | MAVLink routing (remember the link of each sender) | One host per device; a gateway program in front of the board |
+| Host addresses `0x00` + `0xE0`-`0xFE`; devices `0x01`-`0xDF` (OI-5, 2026-11-28) | Two hosts on one shared link (an MQTT broker) need different addresses; 223 device addresses are still plenty | MAVLink: ground stations count down from 255, vehicles up from 1 | Host address only `0x00`; a host id field in the header (changes the frame) |
+| At least 2 host slots; full → reuse the oldest slot without an armed watchdog or a running job, else `busy` (OI-5, 2026-11-28) | Fixed RAM, no malloc; a host in control, or one waiting for a job result, is never pushed out by a newcomer | — | Dropping the oldest slot even when armed (would silently disarm a host's safety) |
+| One watchdog per host slot; any armed one running out → StopAll + Fault with the host address (OI-6, 2026-11-28) | With one shared watchdog, the PC's heartbeats kept the board moving after the phone that drove it was gone. Stricter, never weaker | ArduPilot GCS failsafe (only the controlling GCS counts) | One shared watchdog; one "owner" host (needs a lock message and a takeover rule) |
+| First arm needs a Heartbeat with a response (OI-6, 2026-11-28) | A no_reply or broadcast Heartbeat cannot report `busy`: the host would think it is protected | — | Trusting a no_reply arm |
+| BLE: own service and characteristic UUIDs; one characteristic, write + notify; ATT_MTU ≥ 247 asked (OI-7, 2026-11-28) | The shape is proven; own ids keep serial-over-BLE apps away | MCUmgr SMP over BLE | Nordic UART Service ids (other apps would connect); two characteristics (no gain) |
+| Byte timeout 1 s on network and BLE links (OI-7, 2026-11-28) | A frame split over BLE packets can arrive more than 100 ms apart | — | 100 ms on every link |
+| Wireless links: BLE pairing required, TLS on networks; no crypto of our own (OI-8, 2026-11-28) | The links already have tested security; home-made crypto is easy to get wrong | MAVLink, PX4 signing notes | Encrypting frames in v1 |
+| Flag bit 3 and a 13-byte trailer inside the payload kept for signing in 1.1 (OI-8, 2026-11-28) | Fixing the layout now stops another feature from taking the bit; inside the payload, the receiver and CRC stay as they are | MAVLink 2 signing (link id, 48-bit timestamp, 48-bit SHA-256 signature) | Trailer after the CRC (old receivers would see junk); deciding the key setup now |
+| Parameter type 10 `str`; write-only parameters for secrets (OI-9, 2026-11-28) | An ESP32 needs a WiFi name and password; a password must never be read back | MAVLink extended parameters; BLE write-only characteristics | A new message per text setting |
+| Finding devices: BLE scan for the UUID, DNS-SD `_haolink._tcp`, Ping scan on RS-485 (OI-10, 2026-11-28) | Every link already has a standard way; GetInfo stays the real check | DNS-SD (RFC 6763), Modbus | A HaoLink discovery broadcast (broadcasts get no response) |
+| Hosts pick a schema by `schema_crc`; no schema download in v1 (OI-11, 2026-11-28) | The app ships the schema files; a download message can come later in the free ids | MAVLink component metadata (cache by CRC) | GetSchema now (flash space, chunking, compression) |
+| Receivers keep max_payload small; a host uses the device's GetInfo value (Part 1 §12 rule 1, 2026-11-28) | A damaged length makes a receiver wait for up to max_payload + 20 bytes before the CRC check; with a 64 KB limit and steady traffic the byte timeout never fires, so answers arrive long after the host gave up. Shown by the host test `damaged_length_holds_at_most_max_payload` | — | A header CRC (changes the frame); resetting the receiver on every retry (could drop a good frame) |
+| Host gives up its partial frame before each retry, and pauses one byte timeout before the last retry; cache-lifetime formula + byte_timeout (Part 1 §9.3 rules 5-7, 2026-11-28) | The damaged-bytes test: a flipped length bit made the device wait for 276 bytes, 11 empty-Ping retries gave only 220, and their traffic kept the byte timeout from firing. Both table rows still fit the new formula (1.6 s ≤ 2 s, 10 s ≤ 10 s) | Modbus RTU silent gap | Byte stuffing (COBS; changes the frame); a whole-frame timeout (needs the link speed); scanning ahead for a later valid frame (would cut a real frame whose payload holds frame bytes) |
+| MQTT topics left open as OI-12 (2026-11-28) | Not needed for the first bench tests; better to study Sparkplug B and Homie first | — | Guessing a topic layout now |
+
+## Tools and first hardware
+
+| Decision | Why | Idea from | Turned down |
+|---|---|---|---|
+| Board library in C99; PC tools in Rust, written from the spec, not calling the C library (2026-11-28) | Two separate implementations check each other; Rust gives memory safety and one program file | — | Python host library (replaced: no longer planned); C everywhere (one bug would hit both sides) |
+| C tests read the vectors as a C header made from `vectors/` by `tools/vectors_to_c.py` (2026-11-28) | No JSON parser in C; the header is made from the same JSON every library uses | — | A JSON parser in the C tests |
+| First bench boards: ESP32-S3 and ESP32 (ESP-IDF), before STM32 (2026-11-28) | On hand; USB, BLE, WiFi and UART cover every link kind in the spec | — | Waiting for an STM32 board |
+| C: link class `SHARED_BUS`; events wait in a small queue (default 4) and go out right after the device's own response on that bus (Part 1 §11, 2026-11-28) | The spec rule existed, the code did not. One queue for all bus links, entries tagged with their link, keeps RAM small (~180 B) | Modbus RTU (a slave speaks only when asked) | A queue per link (RAM × links); sending events on the bus at once (collisions) |
+| Rust host sorts every frame of a read before returning the response (2026-11-28) | Found by the shared-bus test: a response and the event after it arrived in one read, and the host dropped the event. On a bus it always happens. Unit test `event_in_the_same_read_as_the_response_is_kept` | — | — |
+
+## Proving it works (2026-11-28)
+
+| Decision | Why | Idea from | Turned down |
+|---|---|---|---|
+| Fuzz the C receiver and the whole device with libFuzzer + sanitizers; the device target also checks rules (StopAll always runs, responses go to a host on the arrival link, no event on a bus out of turn) | Crashes are found only by input nobody thought of; rule checks catch quiet wrong behaviour. Both checks were shown to catch a planted bug | Auterion fuzzing the MAVLink C parser (found a security bug) | Random tests only (already in `c/tests`, too narrow) |
+| C and Rust receivers read the same 400 random noisy streams and must agree exactly (`host/tests/cross_check.rs`); C runs as a program, not linked | Two implementations written apart; any difference is a bug in one or in the spec. Shown to catch a planted bug | Differential testing | Linking the C library into Rust (they would no longer check each other) |
+| Exchange rules checked as a model: TLA+ (`spec/model/Exchange.tla`) and a stdlib Python search of the same model (`tools/model_exchange.py`) in every check | Retries and the reply cache are where protocols break quietly. The model confirmed §11.1 and found OI-13 (UDP) | TLA+ at ZooKeeper (found bugs from unclear design text) | Only tests (cannot see every order of loss and retry) |
+| Wireshark plugin generated from `schema/core.toml` by `tools/haolink_gen.py`; `haolink capture` records a link into a pcap file (USER0), records cut at quiet gaps | Every message and field decoded by name, never out of date; capturing sends nothing, so it is safe on a shared bus; junk and bad CRCs stay visible | — | A hand-written dissector (drifts from the schema); cutting records by the receiver (hides damaged frames) |
+| Fake device link profiles: `--link` (wired, network, bus), `--chunk`, `--delay-ms` | Tries a link's shape (RS-485 turns, BLE pieces, a slow radio) on the PC before the board exists | — | Waiting for hardware |
+| One script for every check (`tools/check_all.sh`); CI runs it on every push and with 10 min fuzzing per target every night | "Done means checked" without remembering nine commands; a missing tool shows as skipped, never as passed | — | — |
+
 ## Left out of v1 (room is kept)
 
 | Feature | Why not now | Room kept by |
 |---|---|---|
-| Signing / encryption | TLS covers network links; USB/UART are local | reserved flag bits |
+| Signing / encryption | Link security covers v1 (Part 0 §9); signing planned for 1.1 | flag bit 3 + Annex B layout |
 | Frame fragmentation | Offset-based messages carry big data | — |
 | Multi-hop routing | No need yet | src/dst addresses |
 | Pipelined requests | Stop-and-wait is enough | reply cache can grow per txn |

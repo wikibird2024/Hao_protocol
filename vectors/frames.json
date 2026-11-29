@@ -78,6 +78,32 @@
       "status": 0,
       "payload": "02",
       "frame": "a55a010201002300000000010000000002789efc68"
+    },
+    {
+      "name": "extra_host_request",
+      "note": "Second host on a shared link: src 0xE1 (Part 1 §5.1 rule 3)",
+      "version": 1,
+      "flags": 0,
+      "msg_id": 2,
+      "txn": 256,
+      "dst": 1,
+      "src": 225,
+      "status": 0,
+      "payload": "",
+      "frame": "a55a010000000200000101e100000000f27ede30"
+    },
+    {
+      "name": "extra_host_response",
+      "note": "The response goes back to dst 0xE1 (Part 1 §5 rule 4)",
+      "version": 1,
+      "flags": 1,
+      "msg_id": 2,
+      "txn": 256,
+      "dst": 225,
+      "src": 1,
+      "status": 4,
+      "payload": "",
+      "frame": "a55a0101000002000001e101040000007decba5c"
     }
   ]
 }

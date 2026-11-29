@@ -1,0 +1,4 @@
+-std=c99
+-Ic
+-Ic/tests/build
+-D_POSIX_C_SOURCE=200809L

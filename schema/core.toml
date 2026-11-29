@@ -33,7 +33,7 @@ ranges = [
 type = "u16"
 doc = "Fault event code (Part 2 §7.2)"
 values = [
-  { value = 0x0001, name = "link_lost", doc = "The heartbeat watchdog ran out (§5.3)" },
+  { value = 0x0001, name = "link_lost", doc = "A host's heartbeat watchdog ran out (§5.3); `detail`: the host address (u8)" },
   { value = 0x0002, name = "mcu_watchdog_reset", doc = "The chip's own watchdog reset it; sent after Boot" },
 ]
 ranges = [
@@ -56,9 +56,10 @@ values = [
   { value = 7, name = "i64" },
   { value = 8, name = "f32" },
   { value = 9, name = "bool" },
+  { value = 10, name = "str", doc = "u8 length, then UTF-8 bytes (§3)" },
 ]
 ranges = [
-  { first = 10, last = 255, label = "(reserved)" },
+  { first = 11, last = 255, label = "(reserved)" },
 ]
 
 [enum.reset_mode]
@@ -129,7 +130,7 @@ support = "required"
 broadcast_ok = true
 repeat_safe = true
 request = [
-  { name = "timeout_ms", type = "u16", doc = "Watchdog time; `0` disarms the watchdog" },
+  { name = "timeout_ms", type = "u16", doc = "Watchdog time for the sending host; `0` disarms its watchdog" },
 ]
 
 [[message]]

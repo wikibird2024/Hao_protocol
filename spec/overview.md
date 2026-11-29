@@ -3,8 +3,8 @@
 | Document | HLS-0 Overview |
 |---|---|
 | Protocol version | 1 |
-| Document version | 0.5 (draft) |
-| Date | 2026-11-21 |
+| Document version | 0.6 (draft) |
+| Date | 2026-11-28 |
 | Author | Hao Tran |
 | Status | 🟡 Draft. Becomes 1.0 when frozen |
 
@@ -52,8 +52,10 @@ HaoLink fixes four problems that are common in simple in-house frame formats:
 
 | Term | Meaning |
 |---|---|
-| Host | The side that starts requests, usually a PC tool. Address `0x00` |
-| Device | A board that answers requests and sends events. Address `0x01`-`0xFE` |
+| Host | The side that starts requests: a PC tool, a phone app, or a board in charge of others. Address `0x00`, or `0xE0`-`0xFE` on a shared link |
+| Device | A board that answers requests and sends events. Address `0x01`-`0xDF` |
+| Link | One way into a device: a UART, a USB port, one BLE or TCP connection, one MQTT session |
+| Host slot | What a device keeps for one host (link + address): its watchdog and reply cache |
 | Frame | One complete unit on the wire: header + payload + CRC |
 | Header | The first 16 bytes of a frame |
 | Payload | The message data between the header and the CRC |
@@ -62,8 +64,9 @@ HaoLink fixes four problems that are common in simple in-house frame formats:
 | Response | A device's answer to one request (kind 1) |
 | Event | A frame a device sends without being asked (kind 2) |
 | txn | Transaction id: links a response to its request; in events, the event counter |
-| Reply cache | The device's copy of its last response per sender, used to answer retries |
+| Reply cache | The device's copy of its last response per host slot, used to answer retries |
 | Safe state | The state `StopAll` produces: motion stopped, outputs off |
+| Write-only parameter | A setting that can be set but never read back, for secrets (Part 2 §6.4) |
 | Schema | The TOML file listing the messages, fields and codes a firmware was built with (Part 4) |
 
 ## 5. How it works (informative)
@@ -136,11 +139,20 @@ host                          device
  new host: MotorMove(axis, target, speed)   → device uses the given speed
 ```
 
+### 6.7 Two hosts at once
+```
+ PC ──USB──┐                     device keeps one host slot per link + address
+           ├──► device          ├─ slot 1: USB, 0x00   watchdog off (PC only watches)
+ phone ─BLE┘                    └─ slot 2: BLE, 0x00   watchdog 0.3 s (phone drives)
+ phone out of range → slot 2 runs out → StopAll + Fault link_lost (sent on every open link)
+ the PC's own traffic cannot keep the device moving
+```
+
 ## 7. Design goals and non-goals
 
 | Goals | Non-goals in version 1 |
 |---|---|
-| One frame layout for every device and link | Encryption and authentication (§9) |
+| One frame layout for every device and link | Own encryption: the link provides it (§9); signing is planned for 1.1 |
 | Detect damage; resynchronise after noise | Routing across several hops |
 | Safe retries; safe state when the link is lost | Several open requests per device |
 | Grow without breaking old hosts or devices | Splitting one message over several frames |
@@ -161,10 +173,13 @@ Part 1 §9, and accept payloads longer or shorter than it expects (Part 3 §2).
 
 | Topic | Version 1 position |
 |---|---|
-| Confidentiality | None. Frames are plain bytes. Use HaoLink on trusted local links (UART, USB) or inside an encrypted channel (TLS for TCP/MQTT) |
-| Authenticity | None. Any party on the link can send any request. Physical safety MUST NOT depend on the host being honest: devices enforce their own limits (travel, current, interlocks) |
+| Confidentiality | None in the frame. Frames are plain bytes. Use HaoLink on wired links (UART, RS-485, USB) or on an encrypted link (below) |
+| Wireless links | Not trusted. BLE MUST use an encrypted link with authenticated pairing (Part 1 §11.3). TCP, UDP and MQTT SHOULD run inside TLS (DTLS for UDP); plain only on a network the project controls. MQTT through a broker outside that network MUST use TLS and broker log-in |
+| Authenticity | None in the frame: any party on the link can send any request. Physical safety MUST NOT depend on the host being honest: devices enforce their own limits (travel, current, interlocks). Message signing is planned for 1.1 (Part 1 Annex B) |
 | Integrity | CRC-32 detects accidental damage only, not deliberate changes |
-| Firmware upgrade | The image CRC proves the image is complete, not where it came from. Signed images are future work (a reserved flag bit keeps room) |
+| Secrets | WiFi passwords and keys are write-only parameters (Part 2 §6.4), set only over a wired or encrypted link |
+| Firmware upgrade | The image CRC proves the image is complete, not where it came from. A device that accepts upgrades over a wireless link SHOULD accept only images signed for it, checked by its boot loader (for example ESP32 Secure Boot v2 or MCUboot); UpgradeCommit then answers `failed` for an image that fails the check |
+| Not inventing crypto | HaoLink uses the link's own security (BLE pairing, TLS) and, later, the signing scheme of MAVLink 2, not a scheme of its own |
 | Resource use | `max_payload` bounds every buffer; the byte timeout frees a stuck receiver |
 
 ## 10. References
@@ -173,7 +188,10 @@ Part 1 §9, and accept payloads longer or shorter than it expects (Part 3 §2).
 |---|---|
 | RFC 2119, RFC 8174 | Key words MUST / SHOULD / MAY |
 | CRC catalogue, "CRC-32/ISO-HDLC" (reveng.sourceforge.io) | CRC parameters |
-| MAVLink 2 | Payload extension rules, schema check, heartbeat |
+| MAVLink 2 | Payload extension rules, schema check, heartbeat, routing by link, signing (Annex B), metadata cached by CRC |
+| ArduPilot GCS failsafe | Watchdog per host |
+| MCUmgr SMP over BLE | BLE binding shape |
+| RFC 6762, RFC 6763 (mDNS, DNS-SD) | Finding devices on a network |
 | Modbus over serial line | Addressing, stop-and-wait |
 | MCUmgr / SMP | Firmware upload by offset |
 | `docs/decisions.md` | Why each choice was made |
@@ -187,3 +205,4 @@ Part 1 §9, and accept payloads longer or shorter than it expects (Part 3 §2).
 | 0.3 | 2026-11-07 | Hao Tran | Parts 1-3 updated with review fixes (reply-cache lifetime, job recovery, StopAll, shared buses, rule 2.7) |
 | 0.4 | 2026-11-08 | Hao Tran | Named HaoLink. Open issues OI-1 to OI-4 accepted into Parts 1-3 |
 | 0.5 | 2026-11-21 | Hao Tran | Part 4 (schema format) added. Message ids, fields and codes now come from `schema/core.toml`. No wire change |
+| 0.6 | 2026-11-28 | Hao Tran | OI-5 to OI-11: terms link, host slot, write-only parameter; host addresses; security for wireless links, secrets and upgrades (§9). No frame byte changed |

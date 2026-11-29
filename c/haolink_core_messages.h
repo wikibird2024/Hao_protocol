@@ -3,7 +3,7 @@
 #define HAOLINK_CORE_MESSAGES_H
 
 /* CRC-32 of the canonical schema (Part 4 §6); a device reports it in GetInfo.schema_crc. */
-#define HAO_LINK_SCHEMA_CRC 0xCF76F29AU
+#define HAO_LINK_SCHEMA_CRC 0xF603B869U
 
 typedef enum {
     HAO_LINK_STATUS_OK = 0U,
@@ -34,6 +34,7 @@ typedef enum {
     HAO_LINK_PARAM_TYPE_I64 = 7U,
     HAO_LINK_PARAM_TYPE_F32 = 8U,
     HAO_LINK_PARAM_TYPE_BOOL = 9U,
+    HAO_LINK_PARAM_TYPE_STR = 10U,
 } hao_link_param_type_t;
 
 typedef enum {
