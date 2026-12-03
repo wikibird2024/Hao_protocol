@@ -22,7 +22,7 @@ MAGIC = b"\xa5\x5a"
 HEADER_SIZE = 16
 CRC_SIZE = 4
 REQUEST, RESPONSE, EVENT, NO_REPLY = 0, 1, 2, 0x04
-HOST, DEVICE, BROADCAST = 0x00, 0x01, 0xFF
+HOST, DEVICE, BROADCAST, EXTRA_HOST = 0x00, 0x01, 0xFF, 0xE1  # 0xE1: a second host (Part 1 §5)
 MAX_PAYLOAD = 128  # the smallest max_payload every device must accept (Part 1 §12)
 PACK = {"u8": "B", "i8": "b", "u16": "H", "i16": "h", "u32": "I", "i32": "i",
         "u64": "Q", "i64": "q", "f32": "f", "bool": "?"}
@@ -81,6 +81,10 @@ def frame_vectors():
                     make_frame(0x1000, 7, flags=RESPONSE, dst=HOST, src=DEVICE, status=1)),
         frame_entry("boot_event", "Event: dst 0x00, txn = event counter 0 after boot, reset_reason watchdog",
                     make_frame(0x0023, 0, bytes([2]), flags=EVENT, dst=HOST, src=DEVICE)),
+        frame_entry("extra_host_request", "Second host on a shared link: src 0xE1 (Part 1 §5.1 rule 3)",
+                    make_frame(0x0002, 0x0100, src=EXTRA_HOST)),
+        frame_entry("extra_host_response", "The response goes back to dst 0xE1 (Part 1 §5 rule 4)",
+                    make_frame(0x0002, 0x0100, flags=RESPONSE, dst=EXTRA_HOST, src=DEVICE, status=4)),
     ]
 
 
@@ -162,6 +166,17 @@ PAYLOAD_VALUES = {
 }
 
 
+# More vectors for payloads that need a second example: (message, part, note, values).
+EXTRA_PAYLOADS = [
+    ("ParamSet", "request", "Type 10 str: value is a u8 length, then UTF-8 (Part 2 §6.3 rule 4)",
+     {"param_id": 0x0200, "type": 10, "value": "0768616f2d6c6162"}),                # "hao-lab"
+    ("ParamSet", "response", "Write-only parameter: empty value (Part 2 §6.4 rule 2)",
+     {"param_id": 0x0201, "type": 10, "value": ""}),
+    ("Fault", "payload", "link_lost: detail is the host address, here 0xE1 (Part 2 §5.3 rule 4)",
+     {"fault_code": 0x0001, "is_active": True, "detail": "e1"}),
+]
+
+
 def encode_field(type_name, value):
     if type_name == "bytes":
         return bytes.fromhex(value)
@@ -190,6 +205,13 @@ def payload_vectors():
             vectors.append({"message": message["name"], "msg_id": message["id"], "part": part,
                             "values": values, "payload": payload.hex()})
     assert covered == set(PAYLOAD_VALUES), f"no such payload in the schema: {set(PAYLOAD_VALUES) - covered}"
+    by_name = {message["name"]: message for message in schema["message"]}
+    for name, part, note, values in EXTRA_PAYLOADS:
+        fields = by_name[name][part]
+        assert list(values) == [field["name"] for field in fields], f"{name} {part}: fields differ from the schema"
+        payload = b"".join(encode_field(field["type"], values[field["name"]]) for field in fields)
+        vectors.append({"message": name, "msg_id": by_name[name]["id"], "part": part, "note": note,
+                        "values": values, "payload": payload.hex()})
     return vectors
 
 

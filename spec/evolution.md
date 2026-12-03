@@ -3,8 +3,8 @@
 | Document | HLS-3 Evolution |
 |---|---|
 | Protocol version | 1 |
-| Document version | 0.5 (draft) |
-| Date | 2026-11-21 |
+| Document version | 0.6 (draft) |
+| Date | 2026-11-28 |
 | Author | Hao Tran |
 | Status | 🟡 Draft |
 
@@ -65,6 +65,12 @@ always required (rule 2.8).
 
 3. `tools/haolink_gen.py --base OLD.toml` checks the rules of §2 between two versions of a schema
    (Part 4 §4). A schema change SHOULD pass this check against the last release before it is merged.
+4. A host that talks to many kinds of devices (a phone app, a monitor) MAY keep many schema files and
+   pick the one whose CRC equals the device's `schema_crc`. With no match it SHOULD use only the core
+   messages and say that it does not know the device's own messages.
+5. A device does not send its schema over the link in version 1. Informative: MAVLink's component
+   metadata works the same way: a ground station caches the metadata files and fetches them again only
+   when their CRC changes.
 
 ## 5. Reserved space
 
@@ -99,3 +105,4 @@ always required (rule 2.8).
 | 0.3 | 2026-11-07 | Hao Tran | Review fix: rule 2.7 limits only `bytes`; a `str` can be followed by new fields (GetInfo can grow) |
 | 0.4 | 2026-11-08 | Hao Tran | Rule 2.9: the repeat-safe mark never changes |
 | 0.5 | 2026-11-21 | Hao Tran | §4: schema CRC defined by Part 4; growth rules checked by the tool |
+| 0.6 | 2026-11-28 | Hao Tran | OI-11: §4 rules 4-5, hosts pick a schema by its CRC |

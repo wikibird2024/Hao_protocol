@@ -3,8 +3,8 @@
 | Document | HLS-2 Core Messages |
 |---|---|
 | Protocol version | 1 |
-| Document version | 0.5 (draft) |
-| Date | 2026-11-21 |
+| Document version | 0.6 (draft) |
+| Date | 2026-11-28 |
 | Author | Hao Tran |
 | Status | 🟡 Draft |
 
@@ -132,19 +132,27 @@ A host SHOULD send GetInfo first after connecting.
 
 | Offset | Field | Type | Meaning |
 |---|---|---|---|
-| 0 | timeout_ms | u16 | Watchdog time; `0` disarms the watchdog |
+| 0 | timeout_ms | u16 | Watchdog time for the sending host; `0` disarms its watchdog |
 
 **Response:** empty.
 
 <!-- /haolink -->
 
-1. `timeout_ms` > 0 MUST arm the link watchdog, or restart it if already armed.
-2. `timeout_ms` = 0 MUST disarm it.
-3. When the armed watchdog runs out, the device MUST do what StopAll does (§5.6), MUST send `Fault`
-   with `link_lost` (§7.2), and MUST disarm the watchdog.
-4. There is one watchdog per device, shared by all senders.
+1. Every host slot (Part 1 §9.4) has its own link watchdog. A Heartbeat acts only on the watchdog of
+   the host that sent it (its link and `src`).
+2. `timeout_ms` > 0 MUST arm that watchdog, or restart it if already armed.
+3. `timeout_ms` = 0 MUST disarm it.
+4. When any armed watchdog runs out, the device MUST do what StopAll does (§5.6), MUST send `Fault`
+   with `link_lost` and the host's address as `detail` (§7.2), and MUST disarm that watchdog. The
+   watchdogs of other hosts stay as they are.
 5. A host that arms the watchdog SHOULD send Heartbeat at least three times per `timeout_ms`. It often
    sends it with no_reply.
+6. A host MUST arm its watchdog first with a Heartbeat that gets a response (not broadcast, not
+   no_reply). `busy` means no host slot was free (Part 1 §9.4 rule 6) and the watchdog is not armed.
+7. A host that only watches (a monitor or logger) SHOULD NOT arm a watchdog.
+8. Informative: ArduPilot's failsafe listens only to the ground station in control, so a second ground
+   station cannot hide that the first one was lost. Here every host that arms counts on its own:
+   losing any host that arms stops the device.
 
 ### 5.4 GetStats (`0x0004`)
 
@@ -213,19 +221,20 @@ A parameter is a setting with a `u16` id, defined by the project.
 
 <!-- haolink:enum param_type -->
 
-| Code | Name |
-|---|---|
-| 0 | u8 |
-| 1 | i8 |
-| 2 | u16 |
-| 3 | i16 |
-| 4 | u32 |
-| 5 | i32 |
-| 6 | u64 |
-| 7 | i64 |
-| 8 | f32 |
-| 9 | bool |
-| 10-255 | (reserved) |
+| Code | Name | Meaning |
+|---|---|---|
+| 0 | u8 |  |
+| 1 | i8 |  |
+| 2 | u16 |  |
+| 3 | i16 |  |
+| 4 | u32 |  |
+| 5 | i32 |  |
+| 6 | u64 |  |
+| 7 | i64 |  |
+| 8 | f32 |  |
+| 9 | bool |  |
+| 10 | str | u8 length, then UTF-8 bytes (§3) |
+| 11-255 | (reserved) |  |
 
 <!-- /haolink -->
 
@@ -249,7 +258,8 @@ A parameter is a setting with a `u16` id, defined by the project.
 
 <!-- /haolink -->
 
-Unknown `param_id` → `bad_param`.
+1. Unknown `param_id` → `bad_param`.
+2. Write-only parameter → `not_allowed` (§6.4).
 
 ### 6.3 ParamSet (`0x0011`)
 
@@ -276,6 +286,21 @@ Unknown `param_id` → `bad_param`.
 1. Wrong `type` or out-of-range `value` → `bad_param`. The device MUST NOT clamp a value silently.
 2. Read-only parameter → `not_allowed`.
 3. Whether a value survives a reset is defined by the project.
+4. A `str` value (type 10) is encoded as the `str` type of §3: a u8 length, then UTF-8 bytes. Too long
+   for the parameter → `bad_param`.
+5. Write-only parameter: the response carries `param_id` and `type` and an empty `value` (§6.4).
+
+### 6.4 Write-only parameters
+
+Secrets such as a WiFi password or a key are **write-only** parameters. Which parameters are
+write-only is defined by the project.
+
+1. ParamGet of a write-only parameter → `not_allowed`.
+2. ParamSet of a write-only parameter answers with an empty `value`.
+3. A device MUST NOT send the value of a write-only parameter in any message, `Log` text included.
+4. A host SHOULD set write-only parameters only over a wired link or an encrypted one (Part 0 §9).
+5. Informative: MAVLink extended parameters also carry strings (up to 128 bytes); write-only follows
+   the BLE idea of a characteristic that can be written but not read.
 
 ## 7. Events
 
@@ -313,7 +338,7 @@ The frame's `txn` is the event counter (Part 1 §10); the payload holds only the
 | Code | Name | Meaning |
 |---|---|---|
 | `0x0000` | — | MUST NOT be used |
-| `0x0001` | link_lost | The heartbeat watchdog ran out (§5.3) |
+| `0x0001` | link_lost | A host's heartbeat watchdog ran out (§5.3); `detail`: the host address (u8) |
 | `0x0002` | mcu_watchdog_reset | The chip's own watchdog reset it; sent after Boot |
 | `0x0003`-`0x00FF` | — | Reserved for future core faults |
 | `0x0100`-`0xFFFF` | project | Defined per project |
@@ -465,3 +490,4 @@ Lost batches show as a gap in the event counter (Part 1 §10).
 | 0.3 | 2026-11-07 | Hao Tran | Review fixes: StopAll runs whatever its reserved bits or payload; JobDone recovery by resending the request |
 | 0.4 | 2026-11-08 | Hao Tran | OI-2: Repeat-safe column in §4. OI-3: streaming guideline (§9) |
 | 0.5 | 2026-11-21 | Hao Tran | Ids, fields and codes moved to `schema/core.toml`; the §4 summary, field and code tables are generated from it. No wire change |
+| 0.6 | 2026-11-28 | Hao Tran | OI-6: one watchdog per host slot; `link_lost` detail is the host address (§5.3, §7.2). OI-9: parameter type 10 `str`; write-only parameters (§6.1-§6.4) |
