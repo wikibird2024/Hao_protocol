@@ -1,0 +1,15 @@
+[package]
+name = "haolink-ui"
+version = "0.1.0"
+edition = "2021"
+authors = ["Hao Tran"]
+license = "Apache-2.0"
+description = "HaoLink desktop UI: connect, read the device, set parameters, watch events, STOP"
+
+[dependencies]
+haolink = { path = ".." }
+eframe = { version = "=0.35.0", default-features = false, features = ["accesskit", "default_fonts", "glow", "wayland", "x11", "persistence"] }
+serde = { version = "1", features = ["derive"] }
+
+[dev-dependencies]
+egui_kittest = "=0.35.0"
