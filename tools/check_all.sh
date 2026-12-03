@@ -24,11 +24,25 @@ step() {
     local name="$1"
     shift
     printf '\n── %s\n' "$name"
-    if "$@"; then
+    local output
+    output="$(mktemp)"
+    if "$@" 2>&1 | tee "$output"; then
         passed+=("$name")
     else
         failed+=("$name")
+        annotate_failure "$name" "$output"
     fi
+    rm -f "$output"
+}
+
+# On GitHub, a failed step's last lines become an error annotation: the job log needs admin
+# rights to download, annotations do not.
+annotate_failure() {
+    [[ -n "${GITHUB_ACTIONS:-}" ]] || return 0
+    local title message
+    title="$(printf '%s' "$1" | sed 's/%/%25/g; s/:/%3A/g; s/,/%2C/g')"
+    message="$(tail -n 25 "$2" | tr -d '\r' | sed 's/%/%25/g' | sed ':a;N;$!ba;s/\n/%0A/g')"
+    printf '::error title=%s::%s\n' "$title" "$message"
 }
 
 skip() {
