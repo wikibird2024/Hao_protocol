@@ -1,6 +1,6 @@
 # HaoLink roadmap
 
-Author: Hao Tran · Updated 2026-11-28
+Author: Hao Tran · Updated 2026-12-05
 
 ## Vision
 
@@ -29,7 +29,7 @@ Each phase ends with a check, not a date.
 | | Phase | Work | Done when |
 |---|---|---|---|
 | 🟢 | 0. Spec + both libraries | Spec 0.6, vectors, C board library, Rust PC tool, fake device | Every vector passes in C and Rust; end-to-end tests pass |
-| 🟡 | 1. Lock | `tools/check_all.sh`, CI file; commit and push | CI green on GitHub (⚪ not pushed yet) |
+| 🟢 | 1. Lock | `tools/check_all.sh`, CI file; commit and push | CI green on GitHub (2026-12-04; a failed step shows as an annotation) |
 | 🟢 | 2. Prove | Fuzzing (2 targets), C↔Rust cross-check, model of the exchange, link profiles | Zero crashes in long runs; model cases as expected |
 | ⚪ | 3. Hardware | ESP32-S3 + ESP32: UART, USB, BLE, WiFi TCP; RS-485 with two boards | Bench sheet all 🟢 |
 | 🟡 | 4. Tools | 🟢 Wireshark plugin, 🟢 capture (sniffer), 🟡 desktop UI (fake device only, ⚪ real board); ⚪ Android library, ⚪ logic-analyzer decoder (sigrok) | Each passes every vector |
