@@ -1,0 +1,12 @@
+schema: ht.project/v1          # card format (HT_ecosystem spec §6)
+id: ht-protocol                # unique, lowercase, never reused
+name: HaoLink
+kind: standard                 # device | app | standard | tool | ...
+status: active                 # active | paused | archived
+summary: Small, strict packet protocol between boards and PC tools
+defines: [haolink/1]           # contracts this repo owns (wire version)
+commands:
+  test: tools/check_all.sh     # every check: spec, vectors, C, Rust (CI runs it)
+links:
+  spec: spec/overview.md
+  open-issues: spec/open-issues.md
